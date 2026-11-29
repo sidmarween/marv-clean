@@ -1,0 +1,16 @@
+package de.marween.clean;
+
+final class Img {
+    long id;
+    String name = "", path = "", mime = "";
+    int w, h;
+    long size, modified, added;
+    int camera;          // 1 = EXIF says it was taken by a camera
+    int faces = -1;      // -1 = unknown
+    float textArea;      // share of the image covered by recognised text
+    int textChars;
+    float sharp = -1;    // sharpness score, -1 = unknown
+    int screen;          // 1 = exactly the phone's screen size
+    int pinned;          // 1 = user said "keep"
+    int cat;             // computed, not stored
+}

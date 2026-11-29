@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- photo frame -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M32,36h40a4,4 0,0 1,4 4v30a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-30a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FF1565C0"
+        android:pathData="M33,41h38v28h-38z" />
+    <!-- person -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M52,47m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M42,69c0,-7 4.5,-11 10,-11s10,4 10,11z" />
+    <!-- sparkles -->
+    <path android:fillColor="#FFFFD54F"
+        android:pathData="M76,26l2.5,6.5l6.5,2.5l-6.5,2.5l-2.5,6.5l-2.5,-6.5l-6.5,-2.5l6.5,-2.5z" />
+    <path android:fillColor="#FFFFD54F"
+        android:pathData="M30,72l1.6,4l4,1.6l-4,1.6l-1.6,4l-1.6,-4l-4,-1.6l4,-1.6z" />
+</vector>

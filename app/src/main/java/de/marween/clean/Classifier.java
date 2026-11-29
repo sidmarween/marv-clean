@@ -1,0 +1,87 @@
+package de.marween.clean;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+final class Classifier {
+    static final int KEEP = 0, SCREENSHOT = 1, MEME = 2, SMALL = 3, BLURRY = 4, NOPEOPLE = 5;
+    static final int COUNT = 6;
+    static final String[] NAMES = {"Fotos mit Personen", "Screenshots", "Memes & Witzbilder",
+            "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen"};
+    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️"};
+    static final String[] DESC = {"Bleiben auf dem Handy",
+            "Bildschirmfotos aus allen Ordnern",
+            "Bilder mit viel Text, Sticker, GIFs, Weitergeleitetes",
+            "Zu kleine Bilder und Vorschaubilder",
+            "Kein Bereich im Bild ist scharf",
+            "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)"};
+
+    static final String[] MESSENGER = {"whatsapp", "telegram", "instagram", "pinterest", "reddit", "9gag",
+            "twitter", "facebook", "messenger", "snapchat", "signal", "tiktok", "download", "discord"};
+
+    static SharedPreferences prefs(Context c) { return c.getSharedPreferences("clean", Context.MODE_PRIVATE); }
+
+    static Set<String> protectedFolders(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("protected", new HashSet<>()));
+    }
+
+    static int classify(Img i, SharedPreferences p, Set<String> prot) {
+        if (i.pinned == 1 || prot.contains(i.path)) return KEEP;
+        String pl = (i.path + "/" + i.name).toLowerCase(Locale.ROOT);
+        boolean camera = i.camera == 1;
+
+        if (pl.contains("screenshot") || pl.contains("bildschirmfoto") || pl.contains("screen_shot")
+                || pl.contains("screencapture") || (i.screen == 1 && !camera)) return SCREENSHOT;
+
+        if (i.mime.contains("gif") || pl.contains("sticker")) return MEME;
+
+        int minShort = p.getInt("minShort", 720);
+        if (minShort > 0 && i.w > 0 && i.h > 0 && Math.min(i.w, i.h) < minShort) return SMALL;
+
+        boolean messenger = false;
+        for (String m : MESSENGER) if (pl.contains(m)) { messenger = true; break; }
+        boolean textHeavy = i.textArea >= 0.10f || i.textChars >= 80;
+        boolean textSome = i.textArea >= 0.04f || i.textChars >= 25;
+        if (!camera && (textHeavy || (messenger && textSome))) return MEME;
+
+        int blur = p.getInt("blur", 35);
+        if (blur > 0 && i.sharp >= 0 && i.sharp < blur) return BLURRY;
+
+        if (p.getBoolean("noPeople", true) && i.faces == 0) return NOPEOPLE;
+        return KEEP;
+    }
+
+    static String reason(Img i) {
+        StringBuilder b = new StringBuilder();
+        b.append(i.w).append(" × ").append(i.h).append(" Pixel · ")
+                .append(String.format(Locale.GERMANY, "%.1f MB", i.size / 1048576.0)).append("\n");
+        b.append("Gesichter: ").append(i.faces < 0 ? "?" : String.valueOf(i.faces));
+        b.append(" · Text: ").append(Math.round(i.textArea * 100)).append(" %");
+        b.append(" · Schärfe: ").append(i.sharp < 0 ? "?" : String.valueOf(Math.round(i.sharp)));
+        b.append("\nKamerafoto: ").append(i.camera == 1 ? "ja" : "nein");
+        b.append(" · Ordner: ").append(i.path.isEmpty() ? "–" : i.path);
+        if (i.pinned == 1) b.append("\n✓ Von dir behalten");
+        return b.toString();
+    }
+
+    /** All analysed images with their category filled in. */
+    static List<Img> load(Context c) {
+        List<Img> list = Db.get(c).all();
+        SharedPreferences p = prefs(c);
+        Set<String> prot = protectedFolders(c);
+        for (Img i : list) i.cat = classify(i, p, prot);
+        return list;
+    }
+
+    static List<Img> filter(List<Img> all, int cat) {
+        List<Img> out = new ArrayList<>();
+        for (Img i : all) if (cat < 0 ? i.cat != KEEP : i.cat == cat) out.add(i);
+        return out;
+    }
+}

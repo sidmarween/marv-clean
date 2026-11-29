@@ -1,0 +1,34 @@
+plugins { id 'com.android.application' }
+def runNo = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+android {
+    namespace 'de.marween.clean'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.marween.clean'
+        minSdk 30
+        targetSdk 35
+        versionCode runNo
+        versionName "1.0.${runNo}"
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+    signingConfigs {
+        release {
+            storeFile file('clean.keystore')
+            storePassword 'clean-marween'
+            keyAlias 'clean'
+            keyPassword 'clean-marween'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.release }
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'com.google.mlkit:face-detection:16.1.7'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

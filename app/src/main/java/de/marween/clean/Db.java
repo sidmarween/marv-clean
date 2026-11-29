@@ -1,0 +1,93 @@
+package de.marween.clean;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+final class Db extends SQLiteOpenHelper {
+    private static Db inst;
+
+    static synchronized Db get(Context c) {
+        if (inst == null) inst = new Db(c.getApplicationContext());
+        return inst;
+    }
+
+    private Db(Context c) { super(c, "clean.db", null, 1); }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE img(id INTEGER PRIMARY KEY, name TEXT, path TEXT, mime TEXT, w INTEGER, h INTEGER," +
+                " size INTEGER, modified INTEGER, added INTEGER, camera INTEGER, faces INTEGER, textArea REAL," +
+                " textChars INTEGER, sharp REAL, screen INTEGER, pinned INTEGER DEFAULT 0)");
+    }
+
+    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) { }
+
+    synchronized List<Img> all() {
+        List<Img> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT id,name,path,mime,w,h,size,modified,added,camera,faces,textArea,textChars,sharp,screen,pinned FROM img ORDER BY added DESC", null)) {
+            while (c.moveToNext()) {
+                Img i = new Img();
+                i.id = c.getLong(0); i.name = s(c.getString(1)); i.path = s(c.getString(2)); i.mime = s(c.getString(3));
+                i.w = c.getInt(4); i.h = c.getInt(5); i.size = c.getLong(6); i.modified = c.getLong(7); i.added = c.getLong(8);
+                i.camera = c.getInt(9); i.faces = c.getInt(10); i.textArea = c.getFloat(11); i.textChars = c.getInt(12);
+                i.sharp = c.getFloat(13); i.screen = c.getInt(14); i.pinned = c.getInt(15);
+                out.add(i);
+            }
+        }
+        return out;
+    }
+
+    private static String s(String v) { return v == null ? "" : v; }
+
+    synchronized Map<Long, Long> modifiedMap() {
+        Map<Long, Long> m = new HashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id, modified FROM img", null)) {
+            while (c.moveToNext()) m.put(c.getLong(0), c.getLong(1));
+        }
+        return m;
+    }
+
+    synchronized void put(Img i) {
+        ContentValues v = new ContentValues();
+        v.put("id", i.id); v.put("name", i.name); v.put("path", i.path); v.put("mime", i.mime);
+        v.put("w", i.w); v.put("h", i.h); v.put("size", i.size); v.put("modified", i.modified); v.put("added", i.added);
+        v.put("camera", i.camera); v.put("faces", i.faces); v.put("textArea", i.textArea); v.put("textChars", i.textChars);
+        v.put("sharp", i.sharp); v.put("screen", i.screen); v.put("pinned", i.pinned);
+        getWritableDatabase().insertWithOnConflict("img", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    synchronized void delete(Collection<Long> ids) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (Long id : ids) db.delete("img", "id=?", new String[]{String.valueOf(id)});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    synchronized void pin(Collection<Long> ids, boolean on) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ContentValues v = new ContentValues();
+            v.put("pinned", on ? 1 : 0);
+            for (Long id : ids) db.update("img", v, "id=?", new String[]{String.valueOf(id)});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    synchronized void unpinAll() {
+        ContentValues v = new ContentValues();
+        v.put("pinned", 0);
+        getWritableDatabase().update("img", v, null, null);
+    }
+}
