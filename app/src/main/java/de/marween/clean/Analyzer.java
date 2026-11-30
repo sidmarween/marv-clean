@@ -35,6 +35,10 @@ final class Analyzer {
     static final Uri COLL = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
     static final Uri VCOLL = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
 
+    /** Watermarks / handles typical for clips from social media. */
+    static final java.util.regex.Pattern WATERMARK = java.util.regex.Pattern.compile(
+            "tik ?tok|@[a-z0-9_.]{3,}|instagram|reels|youtube|shorts|capcut|9gag|snapchat|facebook|likee|kwai|jodel|giphy|meme");
+
     private final ContentResolver cr;
     private final Context ctx;
     private final FaceDetector faces;
@@ -75,8 +79,9 @@ final class Analyzer {
             String hh = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
             if (ww != null && hh != null) { i.w = Integer.parseInt(ww); i.h = Integer.parseInt(hh); }
             int maxFaces = 0; float maxArea = 0; int maxChars = 0; boolean any = false;
+            int tframes = 0, mark = 0;
             long us = Math.max(1, i.duration) * 1000;
-            for (double pos : new double[]{0.15, 0.5, 0.85}) {
+            for (double pos : new double[]{0.1, 0.3, 0.5, 0.7, 0.9}) {
                 Bitmap b = r.getScaledFrameAtTime((long) (us * pos),
                         android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 960, 960);
                 if (b == null) continue;
@@ -93,10 +98,13 @@ final class Analyzer {
                     }
                     maxArea = Math.max(maxArea, Math.min(1f, area / (float) ((long) b.getWidth() * b.getHeight())));
                     maxChars = Math.max(maxChars, chars);
+                    if (chars >= 8) tframes++;
+                    if (WATERMARK.matcher(t.getText().toLowerCase(java.util.Locale.ROOT)).find()) mark = 1;
                 } finally { b.recycle(); }
             }
             i.faces = any ? maxFaces : -1;
             i.textArea = maxArea; i.textChars = maxChars;
+            i.tframes = tframes; i.mark = mark;
             i.sharp = -1;
         } finally {
             try { r.release(); } catch (Exception ignored) { }

@@ -70,8 +70,9 @@ final class Classifier {
             // WhatsApp stores GIFs as short MP4 videos in "WhatsApp Animated Gifs"
             if (pl.contains("animated gif") || pl.contains("animated_gif") || i.mime.contains("gif")) return VIDEO_MEME;
             if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
-            // people in the clip: only big caption overlays make it a meme; without people any text counts
-            boolean text = i.faces > 0 ? i.textArea >= 0.15f : (i.textArea >= 0.04f || i.textChars >= 20);
+            if (i.mark == 1) return VIDEO_MEME;            // TikTok/Instagram watermark or @username
+            if (i.tframes >= 3) return VIDEO_MEME;         // text visible through most of the clip = caption overlay
+            boolean text = i.faces > 0 ? i.textArea >= 0.12f : (i.textArea >= 0.04f || i.textChars >= 20);
             if (text || i.faces == 0) return VIDEO_MEME;
             return VIDEO_CHECK;
         }
