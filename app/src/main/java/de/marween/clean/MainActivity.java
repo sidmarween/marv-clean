@@ -243,8 +243,13 @@ public class MainActivity extends Activity {
         Bundle q = new Bundle();
         q.putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY);
         for (int v = 0; v < 2; v++)
-        try (Cursor c = getContentResolver().query(v == 0 ? Analyzer.COLL : Analyzer.VCOLL, new String[]{MediaStore.MediaColumns._ID}, q, null)) {
-            while (c != null && c.moveToNext()) uris.add(Analyzer.uri(c.getLong(0), v == 1));
+        try (Cursor c = getContentResolver().query(v == 0 ? Analyzer.COLL : Analyzer.VCOLL,
+                new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.VOLUME_NAME}, q, null)) {
+            while (c != null && c.moveToNext()) {
+                String vol = c.getString(1) == null ? MediaStore.VOLUME_EXTERNAL : c.getString(1);
+                Uri coll = v == 0 ? MediaStore.Images.Media.getContentUri(vol) : MediaStore.Video.Media.getContentUri(vol);
+                uris.add(android.content.ContentUris.withAppendedId(coll, c.getLong(0)));
+            }
         }
         if (uris.isEmpty()) { Toast.makeText(this, "Der Papierkorb ist schon leer.", Toast.LENGTH_SHORT).show(); return; }
         try {
