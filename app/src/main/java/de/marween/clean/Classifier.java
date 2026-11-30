@@ -23,7 +23,7 @@ final class Classifier {
             "Zu kleine Bilder und Vorschaubilder",
             "Kein Bereich im Bild ist scharf",
             "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
-            "WhatsApp-GIFs und zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
+            "GIFs, KI-Clips, kurze Clips und Videos mit Text-Einblendungen oder ohne Personen",
             "Zugeschickt, mit Personen – bitte selbst prüfen",
             "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast",
             "Gezeichnete Bilder, Comics, Grüße & Cliparts"};
@@ -70,7 +70,9 @@ final class Classifier {
             // WhatsApp stores GIFs as short MP4 videos in "WhatsApp Animated Gifs"
             if (pl.contains("animated gif") || pl.contains("animated_gif") || i.mime.contains("gif")) return VIDEO_MEME;
             if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
-            if (i.mark == 1) return VIDEO_MEME;            // TikTok/Instagram watermark or @username
+            if (i.mark == 1) return VIDEO_MEME;
+            int shortClip = p.getInt("shortClip", 10);       // AI clips are typically 5–10 seconds long
+            if (shortClip > 0 && i.duration > 0 && i.duration <= shortClip * 1000L) return VIDEO_MEME;            // TikTok/Instagram watermark or @username
             if (i.tframes >= 3) return VIDEO_MEME;         // text visible through most of the clip = caption overlay
             boolean text = i.faces > 0 ? i.textArea >= 0.12f : (i.textArea >= 0.04f || i.textChars >= 20);
             if (text || i.faces == 0) return VIDEO_MEME;

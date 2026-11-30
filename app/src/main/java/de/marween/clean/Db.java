@@ -20,7 +20,7 @@ final class Db extends SQLiteOpenHelper {
         return inst;
     }
 
-    private Db(Context c) { super(c, "clean.db", null, 4); }
+    private Db(Context c) { super(c, "clean.db", null, 5); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE img(id INTEGER PRIMARY KEY, name TEXT, path TEXT, mime TEXT, w INTEGER, h INTEGER," +
@@ -44,6 +44,7 @@ final class Db extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE img ADD COLUMN tframes INTEGER DEFAULT -1");
             db.execSQL("ALTER TABLE img ADD COLUMN mark INTEGER DEFAULT 0");
         }
+        if (o < 5) db.execSQL("UPDATE img SET tframes = -1 WHERE video = 1");   // re-check videos for AI watermarks
     }
 
     synchronized List<Img> all() {

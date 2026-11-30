@@ -37,7 +37,10 @@ final class Analyzer {
 
     /** Watermarks / handles typical for clips from social media. */
     static final java.util.regex.Pattern WATERMARK = java.util.regex.Pattern.compile(
-            "tik ?tok|@[a-z0-9_.]{3,}|instagram|reels|youtube|shorts|capcut|9gag|snapchat|facebook|likee|kwai|jodel|giphy|meme");
+            "tik ?tok|@[a-z0-9_.]{3,}|instagram|reels|youtube|shorts|capcut|9gag|snapchat|facebook|likee|kwai|jodel|giphy|meme"
+            // AI video generators and AI labels
+            + "|\\bsora\\b|\\bveo\\b|kling|hailuo|minimax|runway|pika|luma|dream ?machine|pixverse|vidu|higgsfield|synthesia"
+            + "|ai[- ]?generated|made with ai|generated with|meta ai|\\bgrok\\b|ki[- ]?generiert|mit ki erstellt");
 
     private final ContentResolver cr;
     private final Context ctx;
