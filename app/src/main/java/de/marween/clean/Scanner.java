@@ -27,6 +27,10 @@ final class Scanner {
             running = true; cancel = false; done = 0; total = 0;
         }
         Analyzer a = null;
+        int errors = 0;
+        String firstErr = null;
+        android.content.SharedPreferences sp = Classifier.prefs(ctx);
+        sp.edit().remove("scanError").apply();
         try {
             ContentResolver cr = ctx.getContentResolver();
             Db db = Db.get(ctx);
@@ -48,13 +52,15 @@ final class Scanner {
                     found.add(i);
                 }
             }
+            sp.edit().putInt("found", found.size()).apply();
             Map<Long, Long> known = db.modifiedMap();
+            Set<Long> unknown = db.unknownIds();   // failed last time -> try again
             Set<Long> present = new HashSet<>();
             List<Img> todo = new ArrayList<>();
             for (Img i : found) {
                 present.add(i.id);
                 Long m = known.get(i.id);
-                if (m == null || m != i.modified) todo.add(i);
+                if (m == null || m != i.modified || unknown.contains(i.id)) todo.add(i);
             }
             List<Long> gone = new ArrayList<>();
             for (Long id : known.keySet()) if (!present.contains(id)) gone.add(id);
@@ -67,12 +73,18 @@ final class Scanner {
             for (Img i : todo) {
                 if (cancel) break;
                 try { a.analyze(i); }
-                catch (Throwable t) { i.faces = -1; i.sharp = -1; }   // unknown -> never suggested as "ohne Personen"
+                catch (Throwable t) {   // unknown -> never suggested as "ohne Personen"
+                    i.faces = -1; i.sharp = -1; errors++;
+                    if (firstErr == null) firstErr = t.getClass().getSimpleName() + ": " + t.getMessage();
+                }
                 db.put(i);
                 done++;
                 if (pr != null && (done % 10 == 0 || done == total)) pr.on(done, total);
             }
+        } catch (Throwable t) {
+            sp.edit().putString("scanError", t.getClass().getSimpleName() + ": " + t.getMessage()).apply();
         } finally {
+            sp.edit().putInt("errCount", errors).putString("lastError", firstErr).apply();
             if (a != null) a.close();
             if (!cancel) Classifier.prefs(ctx).edit().putLong("lastScan", System.currentTimeMillis()).apply();
             running = false;

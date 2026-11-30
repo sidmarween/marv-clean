@@ -35,6 +35,7 @@ public class MainActivity extends Activity {
     private ProgressBar bar;
     private Button scanBtn, cleanAll;
     private boolean polling;
+    private int[] stats = {0, 0};
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -156,8 +157,20 @@ public class MainActivity extends Activity {
             scanBtn.setAlpha(1f);
             long last = Classifier.prefs(this).getLong("lastScan", 0);
             if (!hasMedia()) status.setText("Marv Clean braucht Zugriff auf deine Fotos. Wähle „Alle zulassen“, nicht nur ausgewählte.");
-            else status.setText(last == 0 ? "Noch nicht geprüft." :
-                    "Zuletzt geprüft: " + DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS));
+            else if (last == 0) status.setText("Noch nicht geprüft.");
+            else {
+                android.content.SharedPreferences sp = Classifier.prefs(this);
+                StringBuilder t = new StringBuilder("Zuletzt geprüft: ")
+                        .append(DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
+                        .append("\nBilder auf dem Handy: ").append(sp.getInt("found", 0))
+                        .append(" · analysiert: ").append(stats[0] - stats[1]);
+                if (stats[1] > 0) t.append("\n⚠️ ").append(stats[1]).append(" Bilder konnten nicht analysiert werden");
+                String le = sp.getString("lastError", null);
+                if (le != null && stats[1] > 0) t.append(":\n").append(le);
+                String se = sp.getString("scanError", null);
+                if (se != null) t.append("\n⚠️ Prüfung abgebrochen: ").append(se);
+                status.setText(t);
+            }
         }
     }
 
@@ -166,10 +179,11 @@ public class MainActivity extends Activity {
         if (Scanner.busy()) poll();
         BG.execute(() -> {
             List<Img> all = Classifier.load(this);
+            int[] st = Db.get(this).stats();
             int[] n = new int[Classifier.COUNT];
             long[] sz = new long[Classifier.COUNT];
             for (Img i : all) { n[i.cat]++; sz[i.cat] += i.size; }
-            h.post(() -> render(all.size(), n, sz));
+            h.post(() -> { stats = st; showStatus(); render(all.size(), n, sz); });
         });
     }
 

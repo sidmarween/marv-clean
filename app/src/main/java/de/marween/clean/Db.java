@@ -56,6 +56,21 @@ final class Db extends SQLiteOpenHelper {
         return m;
     }
 
+    synchronized java.util.Set<Long> unknownIds() {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id FROM img WHERE faces < 0", null)) {
+            while (c.moveToNext()) out.add(c.getLong(0));
+        }
+        return out;
+    }
+
+    synchronized int[] stats() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*), SUM(CASE WHEN faces < 0 THEN 1 ELSE 0 END) FROM img", null)) {
+            if (c.moveToFirst()) return new int[]{c.getInt(0), c.getInt(1)};
+        }
+        return new int[]{0, 0};
+    }
+
     synchronized void put(Img i) {
         ContentValues v = new ContentValues();
         v.put("id", i.id); v.put("name", i.name); v.put("path", i.path); v.put("mime", i.mime);
