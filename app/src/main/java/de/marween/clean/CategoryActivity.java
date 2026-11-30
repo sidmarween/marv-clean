@@ -149,16 +149,43 @@ public class CategoryActivity extends Activity {
         if (sel.isEmpty()) return;
         pending.clear();
         pending.addAll(sel);
-        List<Uri> uris = new ArrayList<>();
-        for (Img i : items) if (pending.contains(i.id)) uris.add(Analyzer.uri(i));
-        try {
-            boolean direct = Classifier.prefs(this).getBoolean("direct", false);
-            PendingIntent pi = direct ? MediaStore.createDeleteRequest(getContentResolver(), uris)
-                    : MediaStore.createTrashRequest(getContentResolver(), uris, true);
-            startIntentSenderForResult(pi.getIntentSender(), REQ_TRASH, null, 0, 0, 0);
-        } catch (Exception e) {
-            Toast.makeText(this, "Löschen nicht möglich: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
+        List<Img> chosen = new ArrayList<>();
+        for (Img i : items) if (pending.contains(i.id)) chosen.add(i);
+        boolean direct = Classifier.prefs(this).getBoolean("direct", false);
+        trashBtn.setEnabled(false);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            List<Uri> uris = new ArrayList<>();
+            List<Long> missing = new ArrayList<>();
+            Trash.resolve(this, chosen, uris, missing);
+            PendingIntent pi = null;
+            String err = null;
+            try { pi = Trash.request(this, uris, direct); }
+            catch (Exception e) {
+                // one bad entry makes Android reject the whole list -> keep only the ones it accepts
+                List<Uri> ok = new ArrayList<>();
+                for (Uri u : uris) {
+                    try { Trash.request(this, java.util.Collections.singletonList(u), direct); ok.add(u); }
+                    catch (Exception ignored) { }
+                }
+                try { if (!ok.isEmpty()) pi = Trash.request(this, ok, direct); }
+                catch (Exception e2) { err = e2.getMessage(); }
+                if (pi == null && err == null) err = e.getMessage();
+            }
+            if (!missing.isEmpty()) Db.get(this).delete(missing);
+            PendingIntent fpi = pi; String ferr = err; int gone = missing.size();
+            h.post(() -> {
+                trashBtn.setEnabled(true);
+                if (fpi == null) {
+                    pending.clear();
+                    Toast.makeText(this, gone > 0 ? "Diese Bilder gibt es nicht mehr – Liste aktualisiert."
+                            : "Löschen nicht möglich: " + ferr, Toast.LENGTH_LONG).show();
+                    load(false);
+                    return;
+                }
+                try { startIntentSenderForResult(fpi.getIntentSender(), REQ_TRASH, null, 0, 0, 0); }
+                catch (Exception e) { Toast.makeText(this, "Löschen nicht möglich: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+            });
+        });
     }
 
     @Override protected void onActivityResult(int rc, int res, Intent data) {
