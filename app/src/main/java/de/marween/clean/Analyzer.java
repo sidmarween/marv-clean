@@ -14,6 +14,10 @@ import android.view.WindowManager;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.face.Face;
+import com.google.mlkit.vision.label.ImageLabel;
+import com.google.mlkit.vision.label.ImageLabeler;
+import com.google.mlkit.vision.label.ImageLabeling;
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions;
 import com.google.mlkit.vision.face.FaceDetection;
 import com.google.mlkit.vision.face.FaceDetector;
 import com.google.mlkit.vision.face.FaceDetectorOptions;
@@ -35,6 +39,7 @@ final class Analyzer {
     private final Context ctx;
     private final FaceDetector faces;
     private final TextRecognizer text;
+    private final ImageLabeler labeler;
     private int scrW, scrH;
 
     Analyzer(Context c) {
@@ -45,6 +50,7 @@ final class Analyzer {
                 .setMinFaceSize(0.06f)
                 .build());
         text = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        labeler = ImageLabeling.getClient(new ImageLabelerOptions.Builder().setConfidenceThreshold(0.3f).build());
         try {
             WindowManager wm = c.getSystemService(WindowManager.class);
             Rect r = wm.getMaximumWindowMetrics().getBounds();
@@ -130,7 +136,8 @@ final class Analyzer {
         try (InputStream in = cr.openInputStream(u)) { b = BitmapFactory.decodeStream(in, null, d); }
         if (b == null) { i.faces = -1; i.sharp = -1; return; }
         try {
-            i.sharp = sharpness(b);
+            float[] st = stats(b);
+            i.sharp = st[0]; i.flat = st[1]; i.colors = (int) st[2];
             InputImage img = InputImage.fromBitmap(b, rot);
             List<Face> f = Tasks.await(faces.process(img), 20, TimeUnit.SECONDS);
             i.faces = f.size();
@@ -145,12 +152,22 @@ final class Analyzer {
                 }
                 i.textArea = Math.min(1f, area / (float) ((long) b.getWidth() * b.getHeight()));
                 i.textChars = chars;
-            }
+                // drawn pictures: ML Kit labels like "Comics" / "Cartoon"
+                float best = 0;
+                for (ImageLabel l : Tasks.await(labeler.process(img), 20, TimeUnit.SECONDS)) {
+                    String n = l.getText().toLowerCase(java.util.Locale.ROOT);
+                    if (n.contains("comic") || n.contains("cartoon") || n.contains("illustration")
+                            || n.contains("animation") || n.contains("drawing") || n.contains("clip art"))
+                        best = Math.max(best, l.getConfidence());
+                }
+                i.cartoon = best;
+            } else i.cartoon = 0;
         } finally { b.recycle(); }
     }
 
     /** Laplacian variance per tile (4×4), returns the sharpest tile – so a sharp face in front of a blurred background counts as sharp. */
-    static float sharpness(Bitmap src) {
+    /** [sharpness, flat share, colour bins for 90 %] */
+    static float[] stats(Bitmap src) {
         int max = 512;
         float sc = Math.min(1f, max / (float) Math.max(src.getWidth(), src.getHeight()));
         int w = Math.max(8, Math.round(src.getWidth() * sc)), h = Math.max(8, Math.round(src.getHeight() * sc));
@@ -167,6 +184,9 @@ final class Analyzer {
         int T = 4;
         double[] sum = new double[T * T], sq = new double[T * T];
         int[] n = new int[T * T];
+        int flatPx = 0, allPx = 0;
+        int[] hist = new int[4096];
+        for (int p : px) hist[((p >> 20) & 0xF) << 8 | ((p >> 12) & 0xF) << 4 | ((p >> 4) & 0xF)]++;
         for (int y = 1; y < h - 1; y++) {
             int ty = Math.min(T - 1, y * T / h);
             for (int x = 1; x < w - 1; x++) {
@@ -174,6 +194,8 @@ final class Analyzer {
                 float lap = 4 * g[k] - g[k - 1] - g[k + 1] - g[k - w] - g[k + w];
                 int t = ty * T + Math.min(T - 1, x * T / w);
                 sum[t] += lap; sq[t] += lap * lap; n[t]++;
+                allPx++;
+                if (Math.abs(lap) < 3f) flatPx++;
             }
         }
         double best = 0;
@@ -182,11 +204,15 @@ final class Analyzer {
             double m = sum[t] / n[t];
             best = Math.max(best, sq[t] / n[t] - m * m);
         }
-        return (float) best;
+        java.util.Arrays.sort(hist);
+        int need = (int) (px.length * 0.9), acc = 0, bins = 0;
+        for (int k = hist.length - 1; k >= 0 && acc < need; k--) { acc += hist[k]; bins++; }
+        return new float[]{(float) best, allPx == 0 ? 0 : flatPx / (float) allPx, bins};
     }
 
     void close() {
         try { faces.close(); } catch (Throwable ignored) { }
         try { text.close(); } catch (Throwable ignored) { }
+        try { labeler.close(); } catch (Throwable ignored) { }
     }
 }

@@ -14,5 +14,8 @@ final class Img {
     int pinned;          // 1 = user said "keep"
     int video;           // 1 = video
     long duration;       // video length in ms
+    float cartoon = -1;  // ML Kit label confidence for comics/cartoon, -1 = not analysed yet
+    float flat;          // share of pixels in flat, untextured areas
+    int colors;          // colour bins needed to cover 90 % of the picture
     int cat;             // computed, not stored
 }

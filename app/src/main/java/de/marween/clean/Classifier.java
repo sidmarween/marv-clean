@@ -11,12 +11,12 @@ import java.util.Set;
 
 final class Classifier {
     static final int KEEP = 0, SCREENSHOT = 1, MEME = 2, SMALL = 3, BLURRY = 4, NOPEOPLE = 5,
-            VIDEO_MEME = 6, VIDEO_CHECK = 7, FOLDER = 8;
-    static final int COUNT = 9;
+            VIDEO_MEME = 6, VIDEO_CHECK = 7, FOLDER = 8, CARTOON = 9;
+    static final int COUNT = 10;
     static final String[] NAMES = {"Fotos & Videos mit Personen", "Screenshots", "Memes & Witzbilder",
             "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen",
-            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos", "Aus deinen Aufräum-Ordnern"};
-    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹", "🗂️"};
+            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos", "Aus deinen Aufräum-Ordnern", "Cartoons & Zeichnungen"};
+    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹", "🗂️", "🎨"};
     static final String[] DESC = {"Bleiben auf dem Handy",
             "Bildschirmfotos aus allen Ordnern",
             "Bilder mit viel Text, Sticker, GIFs, Weitergeleitetes",
@@ -25,7 +25,8 @@ final class Classifier {
             "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
             "Zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
             "Zugeschickt, mit Personen – bitte selbst prüfen",
-            "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast"};
+            "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast",
+            "Gezeichnete Bilder, Comics, Grüße & Cliparts"};
 
     /** Categories that are suggested for deletion and pre-selected. VIDEO_CHECK is only shown, never pre-selected. */
     static boolean junk(int cat) { return cat != KEEP && cat != VIDEO_CHECK; }
@@ -88,6 +89,9 @@ final class Classifier {
         else meme = i.textArea >= 0.12f || i.textChars >= 120 || (messenger && i.textArea >= 0.07f && i.textChars >= 40);
         if (!camera && meme) return MEME;
 
+        if (!camera && p.getBoolean("cartoons", true)
+                && (i.cartoon >= 0.55f || (i.flat >= 0.55f && i.colors > 0 && i.colors <= 64))) return CARTOON;
+
         int blur = p.getInt("blur", 35);
         if (blur > 0 && i.sharp >= 0 && i.sharp < blur) return BLURRY;
 
@@ -103,6 +107,8 @@ final class Classifier {
         b.append("Gesichter: ").append(i.faces < 0 ? "?" : String.valueOf(i.faces));
         b.append(" · Text: ").append(Math.round(i.textArea * 100)).append(" %");
         b.append(" · Schärfe: ").append(i.sharp < 0 ? "?" : String.valueOf(Math.round(i.sharp)));
+        if (i.video == 0) b.append(" · Cartoon: ").append(Math.round(Math.max(0, i.cartoon) * 100)).append(" %")
+                .append(" · Farben: ").append(i.colors);
         b.append("\nKamerafoto: ").append(i.camera == 1 ? "ja" : "nein");
         b.append(" · Ordner: ").append(i.path.isEmpty() ? "–" : i.path);
         if (i.pinned == 1) b.append("\n✓ Von dir behalten");
