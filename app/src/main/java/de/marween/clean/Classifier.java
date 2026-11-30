@@ -23,7 +23,7 @@ final class Classifier {
             "Zu kleine Bilder und Vorschaubilder",
             "Kein Bereich im Bild ist scharf",
             "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
-            "GIFs, KI-Clips, kurze Clips und Videos mit Text-Einblendungen oder ohne Personen",
+            "GIFs, KI- und Cartoon-Clips, kurze Clips und Videos mit Text-Einblendungen oder ohne Personen",
             "Zugeschickt, mit Personen – bitte selbst prüfen",
             "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast",
             "Gezeichnete Bilder, Comics, Grüße & Cliparts"};
@@ -71,6 +71,8 @@ final class Classifier {
             if (pl.contains("animated gif") || pl.contains("animated_gif") || i.mime.contains("gif")) return VIDEO_MEME;
             if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
             if (i.mark == 1) return VIDEO_MEME;
+            if (p.getBoolean("cartoons", true)
+                    && (i.cartoon >= 0.5f || (i.cartoon >= 0.3f && i.colors > 0 && i.colors <= 64))) return VIDEO_MEME;   // cartoon clips
             int shortClip = p.getInt("shortClip", 10);       // AI clips are typically 5–10 seconds long
             if (shortClip > 0 && i.duration > 0 && i.duration <= shortClip * 1000L) return VIDEO_MEME;            // TikTok/Instagram watermark or @username
             if (i.tframes >= 3) return VIDEO_MEME;         // text visible through most of the clip = caption overlay

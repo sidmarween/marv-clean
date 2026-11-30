@@ -82,7 +82,8 @@ final class Analyzer {
             String hh = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
             if (ww != null && hh != null) { i.w = Integer.parseInt(ww); i.h = Integer.parseInt(hh); }
             int maxFaces = 0; float maxArea = 0; int maxChars = 0; boolean any = false;
-            int tframes = 0, mark = 0;
+            int tframes = 0, mark = 0, minColors = Integer.MAX_VALUE;
+            float cartoon = 0;
             long us = Math.max(1, i.duration) * 1000;
             for (double pos : new double[]{0.1, 0.3, 0.5, 0.7, 0.9}) {
                 Bitmap b = r.getScaledFrameAtTime((long) (us * pos),
@@ -103,11 +104,14 @@ final class Analyzer {
                     maxChars = Math.max(maxChars, chars);
                     if (chars >= 8) tframes++;
                     if (WATERMARK.matcher(t.getText().toLowerCase(java.util.Locale.ROOT)).find()) mark = 1;
+                    cartoon = Math.max(cartoon, cartoonScore(img));
+                    minColors = Math.min(minColors, (int) stats(b)[2]);
                 } finally { b.recycle(); }
             }
             i.faces = any ? maxFaces : -1;
             i.textArea = maxArea; i.textChars = maxChars;
             i.tframes = tframes; i.mark = mark;
+            i.cartoon = cartoon; i.colors = minColors == Integer.MAX_VALUE ? 0 : minColors;
             i.sharp = -1;
         } finally {
             try { r.release(); } catch (Exception ignored) { }
@@ -163,20 +167,24 @@ final class Analyzer {
                 }
                 i.textArea = Math.min(1f, area / (float) ((long) b.getWidth() * b.getHeight()));
                 i.textChars = chars;
-                // drawn pictures: ML Kit labels like "Comics" / "Cartoon"
-                float best = 0;
-                for (ImageLabel l : Tasks.await(labeler.process(img), 20, TimeUnit.SECONDS)) {
-                    String n = l.getText().toLowerCase(java.util.Locale.ROOT);
-                    if (n.contains("comic") || n.contains("cartoon") || n.contains("illustration")
-                            || n.contains("animation") || n.contains("drawing") || n.contains("clip art"))
-                        best = Math.max(best, l.getConfidence());
-                }
-                i.cartoon = best;
+                i.cartoon = cartoonScore(img);
             } else i.cartoon = 0;
         } finally { b.recycle(); }
     }
 
     /** Laplacian variance per tile (4×4), returns the sharpest tile – so a sharp face in front of a blurred background counts as sharp. */
+    /** Drawn pictures: ML Kit labels like "Comics" / "Cartoon". */
+    private float cartoonScore(InputImage img) throws Exception {
+        float best = 0;
+        for (ImageLabel l : Tasks.await(labeler.process(img), 20, TimeUnit.SECONDS)) {
+            String n = l.getText().toLowerCase(java.util.Locale.ROOT);
+            if (n.contains("comic") || n.contains("cartoon") || n.contains("illustration")
+                    || n.contains("animation") || n.contains("drawing") || n.contains("clip art"))
+                best = Math.max(best, l.getConfidence());
+        }
+        return best;
+    }
+
     /** [sharpness, flat share, colour bins for 90 %] */
     static float[] stats(Bitmap src) {
         int max = 512;
