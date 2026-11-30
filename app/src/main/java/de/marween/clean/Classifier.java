@@ -41,13 +41,14 @@ final class Classifier {
     static int classify(Img i, SharedPreferences p, Set<String> prot) {
         if (i.pinned == 1 || prot.contains(i.path)) return KEEP;
         String pl = (i.path + "/" + i.name).toLowerCase(Locale.ROOT);
-        boolean camera = i.camera == 1;
+        boolean camera = i.camera == 1 || pl.startsWith("dcim/camera") || pl.startsWith("dcim/100");
         boolean messenger = false;
         for (String m : MESSENGER) if (pl.contains(m)) { messenger = true; break; }
 
         if (i.video == 1) {
             if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
-            boolean text = i.textArea >= 0.03f || i.textChars >= 15;
+            // people in the clip: only big caption overlays make it a meme; without people any text counts
+            boolean text = i.faces > 0 ? i.textArea >= 0.15f : (i.textArea >= 0.04f || i.textChars >= 20);
             if (text || i.faces == 0) return VIDEO_MEME;
             return VIDEO_CHECK;
         }
@@ -60,9 +61,12 @@ final class Classifier {
         int minShort = p.getInt("minShort", 720);
         if (minShort > 0 && i.w > 0 && i.h > 0 && Math.min(i.w, i.h) < minShort) return SMALL;
 
-        boolean textHeavy = i.textArea >= 0.10f || i.textChars >= 80;
-        boolean textSome = i.textArea >= 0.04f || i.textChars >= 25;
-        if (!camera && (textHeavy || (messenger && textSome))) return MEME;
+        // Signs, banners or posters in a real photo must not turn it into a meme:
+        // with people in the picture only large caption text counts, without people it needs clearly more text.
+        boolean meme;
+        if (i.faces > 0) meme = i.textArea >= 0.20f && i.textChars >= 40;
+        else meme = i.textArea >= 0.12f || i.textChars >= 120 || (messenger && i.textArea >= 0.07f && i.textChars >= 40);
+        if (!camera && meme) return MEME;
 
         int blur = p.getInt("blur", 35);
         if (blur > 0 && i.sharp >= 0 && i.sharp < blur) return BLURRY;

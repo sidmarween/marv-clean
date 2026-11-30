@@ -111,7 +111,9 @@ final class Analyzer {
             ExifInterface ex = new ExifInterface(in);
             String make = ex.getAttribute(ExifInterface.TAG_MAKE);
             String model = ex.getAttribute(ExifInterface.TAG_MODEL);
-            if ((make != null && !make.trim().isEmpty()) || (model != null && !model.trim().isEmpty())) i.camera = 1;
+            if ((make != null && !make.trim().isEmpty()) || (model != null && !model.trim().isEmpty())
+                    || ex.getAttribute(ExifInterface.TAG_EXPOSURE_TIME) != null
+                    || ex.getAttribute(ExifInterface.TAG_F_NUMBER) != null) i.camera = 1;
             int or = ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
             if (or == ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
             else if (or == ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
