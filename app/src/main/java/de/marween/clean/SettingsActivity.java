@@ -61,8 +61,8 @@ public class SettingsActivity extends Activity {
         });
         c2.addView(reset, Ui.mw(this, 12));
 
-        LinearLayout c3 = section("Geschützte Ordner");
-        c3.addView(Ui.text(this, "Bilder in angehakten Ordnern werden nie vorgeschlagen.", 13, Ui.SUB, false));
+        LinearLayout c3 = section("Ordner");
+        c3.addView(Ui.text(this, "Tippe auf den Knopf neben einem Ordner:\n🧹 Aufräumen = alles darin wird zum Löschen vorgeschlagen (z. B. WhatsApp Images)\n🛡 Geschützt = nichts darin wird je vorgeschlagen\nUnterordner (z. B. „Sent“) zählen mit.", 13, Ui.SUB, false));
         LinearLayout folders = new LinearLayout(this);
         folders.setOrientation(LinearLayout.VERTICAL);
         c3.addView(folders);
@@ -72,25 +72,40 @@ public class SettingsActivity extends Activity {
             TreeMap<String, Integer> count = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (Img i : all) count.merge(i.path.isEmpty() ? "(Hauptordner)" : i.path, 1, Integer::sum);
             h.post(() -> {
-                Set<String> prot = Classifier.protectedFolders(this);
                 if (count.isEmpty()) folders.addView(Ui.text(this, "Erst Bilder prüfen, dann erscheinen hier die Ordner.", 13, Ui.SUB, false));
                 for (String f : count.keySet()) {
                     String key = f.equals("(Hauptordner)") ? "" : f;
-                    CheckBox cb = new CheckBox(this);
-                    cb.setText(f + "  (" + count.get(f) + ")");
-                    cb.setTextColor(Ui.TEXT);
-                    cb.setButtonTintList(ColorStateList.valueOf(Ui.ACCENT));
-                    cb.setChecked(prot.contains(key));
-                    cb.setOnCheckedChangeListener((x, on) -> {
-                        Set<String> s = new HashSet<>(Classifier.protectedFolders(this));
-                        if (on) s.add(key); else s.remove(key);
-                        p.edit().putStringSet("protected", s).apply();
+                    LinearLayout row = new LinearLayout(this);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    LinearLayout col = new LinearLayout(this);
+                    col.setOrientation(LinearLayout.VERTICAL);
+                    int slash = f.lastIndexOf('/');
+                    col.addView(Ui.text(this, (slash >= 0 ? f.substring(slash + 1) : f) + "  (" + count.get(f) + ")", 15, Ui.TEXT, true));
+                    if (slash >= 0) col.addView(Ui.text(this, f.substring(0, slash), 11, Ui.SUB, false));
+                    row.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                    Button st = Ui.button(this, "", Ui.CARD2);
+                    st.setTextSize(13);
+                    st.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 8));
+                    showState(st, key);
+                    st.setOnClickListener(v -> {
+                        Set<String> prot = Classifier.protectedFolders(this), clean = Classifier.cleanFolders(this);
+                        if (clean.contains(key)) { clean.remove(key); prot.add(key); }        // Aufräumen -> Geschützt
+                        else if (prot.contains(key)) { prot.remove(key); }                   // Geschützt -> Normal
+                        else { clean.add(key); }                                             // Normal -> Aufräumen
+                        p.edit().putStringSet("protected", prot).putStringSet("cleanFolders", clean).apply();
+                        showState(st, key);
                     });
-                    folders.addView(cb);
+                    folders.addView(row, Ui.mw(this, 10));
                 }
             });
         });
         root.addView(Ui.center(Ui.text(this, "Marv Clean " + version() + " · © marween", 12, Ui.SUB, false)), Ui.mw(this, 20));
+    }
+
+    private void showState(Button b, String key) {
+        if (Classifier.cleanFolders(this).contains(key)) { b.setText("🧹 Aufräumen"); b.setBackground(Ui.round(Ui.RED, Ui.dp(this, 12))); }
+        else if (Classifier.protectedFolders(this).contains(key)) { b.setText("🛡 Geschützt"); b.setBackground(Ui.round(Ui.GREEN, Ui.dp(this, 12))); }
+        else { b.setText("Normal"); b.setBackground(Ui.round(Ui.CARD2, Ui.dp(this, 12))); }
     }
 
     private String version() {

@@ -202,10 +202,10 @@ public class MainActivity extends Activity {
         cats.removeAllViews();
         if (total == 0) return;
         int[] order = {Classifier.VIDEO_MEME, Classifier.SCREENSHOT, Classifier.MEME, Classifier.SMALL, Classifier.BLURRY,
-                Classifier.NOPEOPLE, Classifier.VIDEO_CHECK, Classifier.KEEP};
+                Classifier.NOPEOPLE, Classifier.FOLDER, Classifier.VIDEO_CHECK, Classifier.KEEP};
         for (int c : order) {
             if (c == Classifier.NOPEOPLE && !Classifier.prefs(this).getBoolean("noPeople", true)) continue;
-            if ((c == Classifier.VIDEO_MEME || c == Classifier.VIDEO_CHECK) && n[c] == 0) continue;
+            if ((c == Classifier.VIDEO_MEME || c == Classifier.VIDEO_CHECK || c == Classifier.FOLDER) && n[c] == 0) continue;
             LinearLayout row = Ui.card(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);

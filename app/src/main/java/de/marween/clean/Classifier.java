@@ -11,12 +11,12 @@ import java.util.Set;
 
 final class Classifier {
     static final int KEEP = 0, SCREENSHOT = 1, MEME = 2, SMALL = 3, BLURRY = 4, NOPEOPLE = 5,
-            VIDEO_MEME = 6, VIDEO_CHECK = 7;
-    static final int COUNT = 8;
+            VIDEO_MEME = 6, VIDEO_CHECK = 7, FOLDER = 8;
+    static final int COUNT = 9;
     static final String[] NAMES = {"Fotos & Videos mit Personen", "Screenshots", "Memes & Witzbilder",
             "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen",
-            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos"};
-    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹"};
+            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos", "Aus deinen Aufräum-Ordnern"};
+    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹", "🗂️"};
     static final String[] DESC = {"Bleiben auf dem Handy",
             "Bildschirmfotos aus allen Ordnern",
             "Bilder mit viel Text, Sticker, GIFs, Weitergeleitetes",
@@ -24,7 +24,8 @@ final class Classifier {
             "Kein Bereich im Bild ist scharf",
             "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
             "Zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
-            "Zugeschickt, mit Personen – bitte selbst prüfen"};
+            "Zugeschickt, mit Personen – bitte selbst prüfen",
+            "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast"};
 
     /** Categories that are suggested for deletion and pre-selected. VIDEO_CHECK is only shown, never pre-selected. */
     static boolean junk(int cat) { return cat != KEEP && cat != VIDEO_CHECK; }
@@ -38,8 +39,27 @@ final class Classifier {
         return new HashSet<>(prefs(c).getStringSet("protected", new HashSet<>()));
     }
 
-    static int classify(Img i, SharedPreferences p, Set<String> prot) {
-        if (i.pinned == 1 || prot.contains(i.path)) return KEEP;
+    static Set<String> cleanFolders(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("cleanFolders", new HashSet<>()));
+    }
+
+    /** true if path is one of the folders or lies inside one of them (e.g. "WhatsApp Images/Sent"). */
+    static boolean inFolder(String path, Set<String> folders) {
+        for (String f : folders) {
+            if (f.isEmpty() ? path.isEmpty() : (path.equalsIgnoreCase(f) || path.toLowerCase(Locale.ROOT).startsWith(f.toLowerCase(Locale.ROOT) + "/")))
+                return true;
+        }
+        return false;
+    }
+
+    static int classify(Img i, SharedPreferences p, Set<String> prot, Set<String> clean) {
+        if (i.pinned == 1 || inFolder(i.path, prot)) return KEEP;
+        int c = classifyContent(i, p);
+        if ((c == KEEP || c == VIDEO_CHECK) && inFolder(i.path, clean)) return FOLDER;
+        return c;
+    }
+
+    private static int classifyContent(Img i, SharedPreferences p) {
         String pl = (i.path + "/" + i.name).toLowerCase(Locale.ROOT);
         boolean camera = i.camera == 1 || pl.startsWith("dcim/camera") || pl.startsWith("dcim/100");
         boolean messenger = false;
@@ -99,8 +119,8 @@ final class Classifier {
     static List<Img> load(Context c) {
         List<Img> list = Db.get(c).all();
         SharedPreferences p = prefs(c);
-        Set<String> prot = protectedFolders(c);
-        for (Img i : list) i.cat = classify(i, p, prot);
+        Set<String> prot = protectedFolders(c), clean = cleanFolders(c);
+        for (Img i : list) i.cat = classify(i, p, prot, clean);
         return list;
     }
 
