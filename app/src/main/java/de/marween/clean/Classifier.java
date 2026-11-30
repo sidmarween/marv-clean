@@ -80,7 +80,9 @@ final class Classifier {
         if (i.mime.contains("gif") || pl.contains("sticker")) return MEME;
 
         int minShort = p.getInt("minShort", 720);
-        if (minShort > 0 && i.w > 0 && i.h > 0 && Math.min(i.w, i.h) < minShort) return SMALL;
+        // Photos with people stay even in low resolution (old phone pictures) – only tiny thumbnails go.
+        int limit = i.faces > 0 ? Math.min(minShort, 320) : minShort;
+        if (limit > 0 && i.w > 0 && i.h > 0 && Math.min(i.w, i.h) < limit) return SMALL;
 
         // Signs, banners or posters in a real photo must not turn it into a meme:
         // with people in the picture only large caption text counts, without people it needs clearly more text.
@@ -90,7 +92,7 @@ final class Classifier {
         if (!camera && meme) return MEME;
 
         if (!camera && p.getBoolean("cartoons", true)
-                && (i.cartoon >= 0.55f || (i.flat >= 0.55f && i.colors > 0 && i.colors <= 64))) return CARTOON;
+                && (i.cartoon >= 0.55f || (i.cartoon >= 0.35f && i.colors > 0 && i.colors <= 64))) return CARTOON;
 
         int blur = p.getInt("blur", 35);
         if (blur > 0 && i.sharp >= 0 && i.sharp < blur) return BLURRY;
