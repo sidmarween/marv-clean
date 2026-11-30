@@ -116,7 +116,9 @@ final class Classifier {
         b.append("Gesichter: ").append(i.faces < 0 ? "?" : String.valueOf(i.faces));
         b.append(" · Text: ").append(Math.round(i.textArea * 100)).append(" %");
         b.append(" · Schärfe: ").append(i.sharp < 0 ? "?" : String.valueOf(Math.round(i.sharp)));
-        if (i.video == 0) b.append(" · Cartoon: ").append(Math.round(Math.max(0, i.cartoon) * 100)).append(" %")
+        if (i.video == 1) b.append("\nText in ").append(Math.max(0, i.tframes)).append(" von 5 Bildern · Wasserzeichen: ")
+                .append(i.mark == 1 ? "ja" : "nein");
+        b.append(" · Cartoon: ").append(Math.round(Math.max(0, i.cartoon) * 100)).append(" %")
                 .append(" · Farben: ").append(i.colors);
         b.append("\nKamerafoto: ").append(i.camera == 1 ? "ja" : "nein");
         b.append(" · Ordner: ").append(i.path.isEmpty() ? "–" : i.path);
