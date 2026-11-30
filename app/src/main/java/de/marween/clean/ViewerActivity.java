@@ -41,6 +41,9 @@ public class ViewerActivity extends Activity {
             finish();
         });
         root.addView(keep, Ui.mw(this, 10));
+        Button play = Ui.button(this, "▶ Video abspielen", Ui.ACCENT);
+        play.setVisibility(android.view.View.GONE);
+        root.addView(play, Ui.mw(this, 8));
 
         Handler h = new Handler(Looper.getMainLooper());
         int max = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
@@ -49,7 +52,10 @@ public class ViewerActivity extends Activity {
             List<Img> all = Classifier.load(this);
             for (Img i : all) if (i.id == id) { found = i; break; }
             Bitmap bm = null;
-            try {
+            if (found != null && found.video == 1) {
+                try { bm = getContentResolver().loadThumbnail(Analyzer.uri(found), new android.util.Size(max, max), null); }
+                catch (Exception ignored) { }
+            } else try {
                 bm = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), Analyzer.uri(id)), (dec, inf, src) -> {
                     int w = inf.getSize().getWidth(), hh = inf.getSize().getHeight();
                     float s = Math.min(1f, max / (float) Math.max(w, hh));
@@ -62,6 +68,18 @@ public class ViewerActivity extends Activity {
                 if (f != null) {
                     cat.setText(Classifier.ICONS[f.cat] + " " + Classifier.NAMES[f.cat]);
                     info.setText(f.name + "\n" + Classifier.reason(f));
+                    if (f.video == 1) {
+                        play.setVisibility(android.view.View.VISIBLE);
+                        play.setOnClickListener(v -> {
+                            try {
+                                startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW)
+                                        .setDataAndType(Analyzer.uri(f), f.mime.isEmpty() ? "video/*" : f.mime)
+                                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                            } catch (Exception e) {
+                                Toast.makeText(this, "Kein Videoplayer gefunden.", Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                    }
                 }
             });
         });

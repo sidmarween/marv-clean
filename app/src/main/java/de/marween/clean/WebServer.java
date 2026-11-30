@@ -157,11 +157,11 @@ final class WebServer extends Thread {
         StringBuilder b = new StringBuilder();
         b.append("<h1>✨ Marv Clean</h1><p>Deine aufgeräumten Fotos vom Handy. ")
                 .append("Nach dem Herunterladen die ZIP-Datei mit Rechtsklick → <b>Alle extrahieren</b> entpacken.</p><div class=btns>");
-        b.append("<a class='b main' href='/").append(token).append("/zip?m=keep'>⬇ Fotos mit Personen als ZIP<small>")
+        b.append("<a class='b main' href='/").append(token).append("/zip?m=keep'>⬇ Fotos & eigene Videos als ZIP<small>")
                 .append(keep.size()).append(" Fotos · ").append(Ui.mb(bytes(keep))).append("</small></a>");
         b.append("<a class=b href='/").append(token).append("/zip?m=new'>⬇ Nur neue seit letztem Export<small>")
                 .append(neu.size()).append(" Fotos · ").append(Ui.mb(bytes(neu))).append("</small></a>");
-        b.append("<a class=b href='/").append(token).append("/zip?m=all'>⬇ Alle Bilder auf dem Handy<small>")
+        b.append("<a class=b href='/").append(token).append("/zip?m=all'>⬇ Alles auf dem Handy<small>")
                 .append(all.size()).append(" Bilder · ").append(Ui.mb(bytes(all))).append("</small></a></div>");
         if (keep.isEmpty()) b.append("<p>Noch keine Fotos – bitte zuerst in der App „Jetzt Bilder prüfen“ tippen.</p>");
         b.append("<div class=g>");
@@ -177,7 +177,9 @@ final class WebServer extends Thread {
     }
 
     private void thumb(OutputStream out, long id) throws IOException {
-        Bitmap b = Thumbs.get(c, id, 300);
+        boolean video = false;
+        for (Img i : Db.get(c).all()) if (i.id == id) { video = i.video == 1; break; }
+        Bitmap b = Thumbs.get(c, id, video, 300);
         if (b == null) { send(out, 404, "text/plain", new byte[0]); return; }
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         b.compress(Bitmap.CompressFormat.JPEG, 80, bo);
@@ -190,7 +192,7 @@ final class WebServer extends Thread {
         if (img == null) { send(out, 404, "text/plain", new byte[0]); return; }
         header(out, 200, img.mime.isEmpty() ? "application/octet-stream" : img.mime, -1,
                 "Content-Disposition: inline; filename=\"" + img.name.replace("\"", "") + "\"\r\n");
-        try (InputStream in = c.getContentResolver().openInputStream(Analyzer.uri(id))) { copy(in, out); }
+        try (InputStream in = c.getContentResolver().openInputStream(Analyzer.uri(img))) { copy(in, out); }
         out.flush();
     }
 
@@ -211,7 +213,7 @@ final class WebServer extends Thread {
                 int dot = base.lastIndexOf('.');
                 entry = dot > 0 ? base.substring(0, dot) + "_" + (k++) + base.substring(dot) : base + "_" + (k++);
             }
-            try (InputStream in = cr.openInputStream(Analyzer.uri(i.id))) {
+            try (InputStream in = cr.openInputStream(Analyzer.uri(i))) {
                 if (in == null) continue;
                 ZipEntry e = new ZipEntry(entry);
                 if (i.modified > 0) e.setTime(i.modified * 1000);

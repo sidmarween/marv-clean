@@ -43,6 +43,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout c1 = section("Was aussortiert wird");
         sw(c1, "Fotos ohne Personen aussortieren", "Nur Bilder mit erkanntem Gesicht bleiben übrig", "noPeople", true, null);
+        sw(c1, "WhatsApp- & Meme-Videos einbeziehen", "Zugeschickte Videos prüfen; eigene Kamera-Videos bleiben immer", "videos", true, null);
         c1.addView(Ui.text(this, "Mindestgröße (kürzere Bildseite)", 15, Ui.TEXT, true), Ui.mw(this, 14));
         radio(c1, "minShort", 720, new String[]{"Aus", "480 px", "720 px", "1080 px"}, new int[]{0, 480, 720, 1080});
         c1.addView(Ui.text(this, "Unschärfe-Erkennung", 15, Ui.TEXT, true), Ui.mw(this, 14));

@@ -30,7 +30,7 @@ public class ScanJob extends JobService {
             Scanner.run(c, null);
             List<Img> all = Classifier.load(c);
             int n = 0; long bytes = 0;
-            for (Img i : all) if (i.cat != Classifier.KEEP) { n++; bytes += i.size; }
+            for (Img i : all) if (Classifier.junk(i.cat)) { n++; bytes += i.size; }
             Notif.channels(c);
             Notif.result(c, n, bytes);
             jobFinished(p, false);

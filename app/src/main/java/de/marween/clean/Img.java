@@ -12,5 +12,7 @@ final class Img {
     float sharp = -1;    // sharpness score, -1 = unknown
     int screen;          // 1 = exactly the phone's screen size
     int pinned;          // 1 = user said "keep"
+    int video;           // 1 = video
+    long duration;       // video length in ms
     int cat;             // computed, not stored
 }

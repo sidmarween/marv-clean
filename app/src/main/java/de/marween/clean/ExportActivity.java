@@ -54,7 +54,7 @@ public class ExportActivity extends Activity {
         u.setBackground(Ui.round(Ui.CARD2, Ui.dp(this, 12)));
         u.setPadding(Ui.dp(this, 10), Ui.dp(this, 16), Ui.dp(this, 10), Ui.dp(this, 16));
         card.addView(u, Ui.mw(this, 10));
-        card.addView(Ui.text(this, "3. Auf „Fotos mit Personen als ZIP“ klicken", 16, Ui.TEXT, false), Ui.mw(this, 10));
+        card.addView(Ui.text(this, "3. Auf „Fotos & eigene Videos als ZIP“ klicken", 16, Ui.TEXT, false), Ui.mw(this, 10));
         card.addView(Ui.text(this, "4. ZIP am PC mit Rechtsklick → „Alle extrahieren“ entpacken", 16, Ui.TEXT, false), Ui.mw(this, 10));
 
         statusView = Ui.text(this, "Bereit – lass diese Seite offen, bis der Download fertig ist.", 15, Ui.GREEN, true);

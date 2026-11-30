@@ -38,10 +38,17 @@ final class Scanner {
                     MediaStore.Images.Media.RELATIVE_PATH, MediaStore.Images.Media.MIME_TYPE,
                     MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.HEIGHT, MediaStore.Images.Media.SIZE,
                     MediaStore.Images.Media.DATE_MODIFIED, MediaStore.Images.Media.DATE_ADDED};
+            String[] vproj = {MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
+                    MediaStore.Video.Media.RELATIVE_PATH, MediaStore.Video.Media.MIME_TYPE,
+                    MediaStore.Video.Media.WIDTH, MediaStore.Video.Media.HEIGHT, MediaStore.Video.Media.SIZE,
+                    MediaStore.Video.Media.DATE_MODIFIED, MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.DURATION};
             List<Img> found = new ArrayList<>();
-            try (Cursor c = cr.query(Analyzer.COLL, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+            for (int v = 0; v < 2; v++)
+            try (Cursor c = cr.query(v == 0 ? Analyzer.COLL : Analyzer.VCOLL, v == 0 ? proj : vproj, null, null, MediaStore.MediaColumns.DATE_ADDED + " DESC")) {
                 while (c != null && c.moveToNext()) {
                     Img i = new Img();
+                    i.video = v;
+                    if (v == 1) i.duration = c.getLong(9);
                     i.id = c.getLong(0);
                     i.name = nz(c.getString(1));
                     i.path = nz(c.getString(2));

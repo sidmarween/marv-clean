@@ -162,7 +162,7 @@ public class MainActivity extends Activity {
                 android.content.SharedPreferences sp = Classifier.prefs(this);
                 StringBuilder t = new StringBuilder("Zuletzt geprüft: ")
                         .append(DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS))
-                        .append("\nBilder auf dem Handy: ").append(sp.getInt("found", 0))
+                        .append("\nBilder & Videos auf dem Handy: ").append(sp.getInt("found", 0))
                         .append(" · analysiert: ").append(stats[0] - stats[1]);
                 if (stats[1] > 0) t.append("\n⚠️ ").append(stats[1]).append(" Bilder konnten nicht analysiert werden");
                 String le = sp.getString("lastError", null);
@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
 
     private void render(int total, int[] n, long[] sz) {
         int junk = 0; long bytes = 0;
-        for (int c = 1; c < Classifier.COUNT; c++) { junk += n[c]; bytes += sz[c]; }
+        for (int c = 1; c < Classifier.COUNT; c++) if (Classifier.junk(c)) { junk += n[c]; bytes += sz[c]; }
         if (total == 0) {
             summary.setText("");
             cleanAll.setVisibility(View.GONE);
@@ -201,9 +201,11 @@ public class MainActivity extends Activity {
         }
         cats.removeAllViews();
         if (total == 0) return;
-        int[] order = {Classifier.SCREENSHOT, Classifier.MEME, Classifier.SMALL, Classifier.BLURRY, Classifier.NOPEOPLE, Classifier.KEEP};
+        int[] order = {Classifier.VIDEO_MEME, Classifier.SCREENSHOT, Classifier.MEME, Classifier.SMALL, Classifier.BLURRY,
+                Classifier.NOPEOPLE, Classifier.VIDEO_CHECK, Classifier.KEEP};
         for (int c : order) {
             if (c == Classifier.NOPEOPLE && !Classifier.prefs(this).getBoolean("noPeople", true)) continue;
+            if ((c == Classifier.VIDEO_MEME || c == Classifier.VIDEO_CHECK) && n[c] == 0) continue;
             LinearLayout row = Ui.card(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -219,7 +221,7 @@ public class MainActivity extends Activity {
             LinearLayout num = new LinearLayout(this);
             num.setOrientation(LinearLayout.VERTICAL);
             num.setGravity(Gravity.END);
-            num.addView(Ui.text(this, String.valueOf(n[c]), 20, c == Classifier.KEEP ? Ui.GREEN : Ui.YELLOW, true));
+            num.addView(Ui.text(this, String.valueOf(n[c]), 20, c == Classifier.KEEP ? Ui.GREEN : c == Classifier.VIDEO_CHECK ? Ui.SUB : Ui.YELLOW, true));
             num.addView(Ui.text(this, Ui.mb(sz[c]), 12, Ui.SUB, false));
             row.addView(num);
             final int cat = c;
@@ -236,8 +238,9 @@ public class MainActivity extends Activity {
         List<Uri> uris = new ArrayList<>();
         Bundle q = new Bundle();
         q.putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY);
-        try (Cursor c = getContentResolver().query(Analyzer.COLL, new String[]{MediaStore.Images.Media._ID}, q, null)) {
-            while (c != null && c.moveToNext()) uris.add(Analyzer.uri(c.getLong(0)));
+        for (int v = 0; v < 2; v++)
+        try (Cursor c = getContentResolver().query(v == 0 ? Analyzer.COLL : Analyzer.VCOLL, new String[]{MediaStore.MediaColumns._ID}, q, null)) {
+            while (c != null && c.moveToNext()) uris.add(Analyzer.uri(c.getLong(0), v == 1));
         }
         if (uris.isEmpty()) { Toast.makeText(this, "Der Papierkorb ist schon leer.", Toast.LENGTH_SHORT).show(); return; }
         try {

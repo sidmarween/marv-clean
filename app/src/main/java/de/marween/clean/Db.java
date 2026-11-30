@@ -20,26 +20,32 @@ final class Db extends SQLiteOpenHelper {
         return inst;
     }
 
-    private Db(Context c) { super(c, "clean.db", null, 1); }
+    private Db(Context c) { super(c, "clean.db", null, 2); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE img(id INTEGER PRIMARY KEY, name TEXT, path TEXT, mime TEXT, w INTEGER, h INTEGER," +
                 " size INTEGER, modified INTEGER, added INTEGER, camera INTEGER, faces INTEGER, textArea REAL," +
-                " textChars INTEGER, sharp REAL, screen INTEGER, pinned INTEGER DEFAULT 0)");
+                " textChars INTEGER, sharp REAL, screen INTEGER, pinned INTEGER DEFAULT 0, video INTEGER DEFAULT 0, duration INTEGER DEFAULT 0)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) { }
+    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
+        if (o < 2) {
+            db.execSQL("ALTER TABLE img ADD COLUMN video INTEGER DEFAULT 0");
+            db.execSQL("ALTER TABLE img ADD COLUMN duration INTEGER DEFAULT 0");
+        }
+    }
 
     synchronized List<Img> all() {
         List<Img> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT id,name,path,mime,w,h,size,modified,added,camera,faces,textArea,textChars,sharp,screen,pinned FROM img ORDER BY added DESC", null)) {
+                "SELECT id,name,path,mime,w,h,size,modified,added,camera,faces,textArea,textChars,sharp,screen,pinned,video,duration FROM img ORDER BY added DESC", null)) {
             while (c.moveToNext()) {
                 Img i = new Img();
                 i.id = c.getLong(0); i.name = s(c.getString(1)); i.path = s(c.getString(2)); i.mime = s(c.getString(3));
                 i.w = c.getInt(4); i.h = c.getInt(5); i.size = c.getLong(6); i.modified = c.getLong(7); i.added = c.getLong(8);
                 i.camera = c.getInt(9); i.faces = c.getInt(10); i.textArea = c.getFloat(11); i.textChars = c.getInt(12);
                 i.sharp = c.getFloat(13); i.screen = c.getInt(14); i.pinned = c.getInt(15);
+                i.video = c.getInt(16); i.duration = c.getLong(17);
                 out.add(i);
             }
         }
@@ -77,6 +83,7 @@ final class Db extends SQLiteOpenHelper {
         v.put("w", i.w); v.put("h", i.h); v.put("size", i.size); v.put("modified", i.modified); v.put("added", i.added);
         v.put("camera", i.camera); v.put("faces", i.faces); v.put("textArea", i.textArea); v.put("textChars", i.textChars);
         v.put("sharp", i.sharp); v.put("screen", i.screen); v.put("pinned", i.pinned);
+        v.put("video", i.video); v.put("duration", i.duration);
         getWritableDatabase().insertWithOnConflict("img", null, v, SQLiteDatabase.CONFLICT_REPLACE);
     }
 

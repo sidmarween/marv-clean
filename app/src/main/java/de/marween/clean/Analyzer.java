@@ -29,14 +29,17 @@ import java.util.concurrent.TimeUnit;
 /** Looks at one picture: size, camera EXIF, sharpness, faces and text. Runs on a background thread. */
 final class Analyzer {
     static final Uri COLL = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
+    static final Uri VCOLL = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL);
 
     private final ContentResolver cr;
+    private final Context ctx;
     private final FaceDetector faces;
     private final TextRecognizer text;
     private int scrW, scrH;
 
     Analyzer(Context c) {
         cr = c.getContentResolver();
+        ctx = c.getApplicationContext();
         faces = FaceDetection.getClient(new FaceDetectorOptions.Builder()
                 .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
                 .setMinFaceSize(0.06f)
@@ -50,8 +53,52 @@ final class Analyzer {
     }
 
     static Uri uri(long id) { return ContentUris.withAppendedId(COLL, id); }
+    static Uri uri(long id, boolean video) { return ContentUris.withAppendedId(video ? VCOLL : COLL, id); }
+    static Uri uri(Img i) { return uri(i.id, i.video == 1); }
+
+    /** Videos: looks at 3 frames for faces and text overlays (typical for meme clips). */
+    void analyzeVideo(Img i) throws Exception {
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(ctx, uri(i));
+            String loc = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_LOCATION);
+            i.camera = (loc != null && !loc.isEmpty()) ? 1 : 0;
+            String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+            if (d != null) i.duration = Long.parseLong(d);
+            String ww = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            String hh = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            if (ww != null && hh != null) { i.w = Integer.parseInt(ww); i.h = Integer.parseInt(hh); }
+            int maxFaces = 0; float maxArea = 0; int maxChars = 0; boolean any = false;
+            long us = Math.max(1, i.duration) * 1000;
+            for (double pos : new double[]{0.15, 0.5, 0.85}) {
+                Bitmap b = r.getScaledFrameAtTime((long) (us * pos),
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 960, 960);
+                if (b == null) continue;
+                any = true;
+                try {
+                    InputImage img = InputImage.fromBitmap(b, 0);
+                    maxFaces = Math.max(maxFaces, Tasks.await(faces.process(img), 20, TimeUnit.SECONDS).size());
+                    Text t = Tasks.await(text.process(img), 20, TimeUnit.SECONDS);
+                    long area = 0; int chars = 0;
+                    for (Text.TextBlock bl : t.getTextBlocks()) {
+                        Rect rc = bl.getBoundingBox();
+                        if (rc != null) area += (long) rc.width() * rc.height();
+                        chars += bl.getText().replaceAll("\\s", "").length();
+                    }
+                    maxArea = Math.max(maxArea, Math.min(1f, area / (float) ((long) b.getWidth() * b.getHeight())));
+                    maxChars = Math.max(maxChars, chars);
+                } finally { b.recycle(); }
+            }
+            i.faces = any ? maxFaces : -1;
+            i.textArea = maxArea; i.textChars = maxChars;
+            i.sharp = -1;
+        } finally {
+            try { r.release(); } catch (Exception ignored) { }
+        }
+    }
 
     void analyze(Img i) throws Exception {
+        if (i.video == 1) { analyzeVideo(i); return; }
         Uri u = uri(i.id);
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;

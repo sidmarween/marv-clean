@@ -10,17 +10,24 @@ import java.util.Locale;
 import java.util.Set;
 
 final class Classifier {
-    static final int KEEP = 0, SCREENSHOT = 1, MEME = 2, SMALL = 3, BLURRY = 4, NOPEOPLE = 5;
-    static final int COUNT = 6;
-    static final String[] NAMES = {"Fotos mit Personen", "Screenshots", "Memes & Witzbilder",
-            "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen"};
-    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️"};
+    static final int KEEP = 0, SCREENSHOT = 1, MEME = 2, SMALL = 3, BLURRY = 4, NOPEOPLE = 5,
+            VIDEO_MEME = 6, VIDEO_CHECK = 7;
+    static final int COUNT = 8;
+    static final String[] NAMES = {"Fotos & Videos mit Personen", "Screenshots", "Memes & Witzbilder",
+            "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen",
+            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos"};
+    static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹"};
     static final String[] DESC = {"Bleiben auf dem Handy",
             "Bildschirmfotos aus allen Ordnern",
             "Bilder mit viel Text, Sticker, GIFs, Weitergeleitetes",
             "Zu kleine Bilder und Vorschaubilder",
             "Kein Bereich im Bild ist scharf",
-            "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)"};
+            "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
+            "Zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
+            "Zugeschickt, mit Personen – bitte selbst prüfen"};
+
+    /** Categories that are suggested for deletion and pre-selected. VIDEO_CHECK is only shown, never pre-selected. */
+    static boolean junk(int cat) { return cat != KEEP && cat != VIDEO_CHECK; }
 
     static final String[] MESSENGER = {"whatsapp", "telegram", "instagram", "pinterest", "reddit", "9gag",
             "twitter", "facebook", "messenger", "snapchat", "signal", "tiktok", "download", "discord"};
@@ -35,6 +42,15 @@ final class Classifier {
         if (i.pinned == 1 || prot.contains(i.path)) return KEEP;
         String pl = (i.path + "/" + i.name).toLowerCase(Locale.ROOT);
         boolean camera = i.camera == 1;
+        boolean messenger = false;
+        for (String m : MESSENGER) if (pl.contains(m)) { messenger = true; break; }
+
+        if (i.video == 1) {
+            if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
+            boolean text = i.textArea >= 0.03f || i.textChars >= 15;
+            if (text || i.faces == 0) return VIDEO_MEME;
+            return VIDEO_CHECK;
+        }
 
         if (pl.contains("screenshot") || pl.contains("bildschirmfoto") || pl.contains("screen_shot")
                 || pl.contains("screencapture") || (i.screen == 1 && !camera)) return SCREENSHOT;
@@ -44,8 +60,6 @@ final class Classifier {
         int minShort = p.getInt("minShort", 720);
         if (minShort > 0 && i.w > 0 && i.h > 0 && Math.min(i.w, i.h) < minShort) return SMALL;
 
-        boolean messenger = false;
-        for (String m : MESSENGER) if (pl.contains(m)) { messenger = true; break; }
         boolean textHeavy = i.textArea >= 0.10f || i.textChars >= 80;
         boolean textSome = i.textArea >= 0.04f || i.textChars >= 25;
         if (!camera && (textHeavy || (messenger && textSome))) return MEME;
@@ -59,6 +73,7 @@ final class Classifier {
 
     static String reason(Img i) {
         StringBuilder b = new StringBuilder();
+        if (i.video == 1) b.append("Video ").append(dur(i.duration)).append(" · ");
         b.append(i.w).append(" × ").append(i.h).append(" Pixel · ")
                 .append(String.format(Locale.GERMANY, "%.1f MB", i.size / 1048576.0)).append("\n");
         b.append("Gesichter: ").append(i.faces < 0 ? "?" : String.valueOf(i.faces));
@@ -68,6 +83,12 @@ final class Classifier {
         b.append(" · Ordner: ").append(i.path.isEmpty() ? "–" : i.path);
         if (i.pinned == 1) b.append("\n✓ Von dir behalten");
         return b.toString();
+    }
+
+    static String dur(long ms) {
+        long s = ms / 1000;
+        return s >= 3600 ? String.format(Locale.GERMANY, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(Locale.GERMANY, "%d:%02d", s / 60, s % 60);
     }
 
     /** All analysed images with their category filled in. */
@@ -81,7 +102,7 @@ final class Classifier {
 
     static List<Img> filter(List<Img> all, int cat) {
         List<Img> out = new ArrayList<>();
-        for (Img i : all) if (cat < 0 ? i.cat != KEEP : i.cat == cat) out.add(i);
+        for (Img i : all) if (cat < 0 ? junk(i.cat) : i.cat == cat) out.add(i);
         return out;
     }
 }

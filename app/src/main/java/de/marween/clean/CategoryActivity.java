@@ -83,7 +83,7 @@ public class CategoryActivity extends Activity {
         });
         root.addView(grid, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
-        TextView hint = Ui.text(this, "Antippen = auswählen · Lange drücken = groß ansehen", 12, Ui.SUB, false);
+        TextView hint = Ui.text(this, "Antippen = auswählen · Lange drücken = ansehen / abspielen", 12, Ui.SUB, false);
         root.addView(Ui.center(hint), Ui.mw(this, 6));
 
         LinearLayout bottom = new LinearLayout(this);
@@ -108,7 +108,7 @@ public class CategoryActivity extends Activity {
             h.post(() -> {
                 Set<Long> ids = new HashSet<>();
                 for (Img i : list) ids.add(i.id);
-                if (first) { sel.clear(); if (cat != Classifier.KEEP) sel.addAll(ids); }
+                if (first) { sel.clear(); if (cat < 0 || Classifier.junk(cat)) sel.addAll(ids); }
                 else sel.retainAll(ids);
                 items = list;
                 adapter.notifyDataSetChanged();
@@ -150,7 +150,7 @@ public class CategoryActivity extends Activity {
         pending.clear();
         pending.addAll(sel);
         List<Uri> uris = new ArrayList<>();
-        for (Long id : pending) uris.add(Analyzer.uri(id));
+        for (Img i : items) if (pending.contains(i.id)) uris.add(Analyzer.uri(i));
         try {
             boolean direct = Classifier.prefs(this).getBoolean("direct", false);
             PendingIntent pi = direct ? MediaStore.createDeleteRequest(getContentResolver(), uris)
@@ -181,14 +181,18 @@ public class CategoryActivity extends Activity {
 
         @Override public View getView(int pos, View v, ViewGroup parent) {
             Cell c = v instanceof Cell ? (Cell) v : new Cell(CategoryActivity.this);
+            c.label.setTextSize(13);
             Img i = items.get(pos);
-            Thumbs.load(CategoryActivity.this, i.id, c.img, Math.min(thumbPx, 384));
+            Thumbs.load(CategoryActivity.this, i.id, i.video == 1, c.img, Math.min(thumbPx, 384));
             boolean on = sel.contains(i.id);
             c.check.setText(on ? "✓" : "");
             c.check.setBackground(Ui.round(on ? Ui.RED : 0x66000000, Ui.dp(CategoryActivity.this, 14)));
             c.img.setAlpha(on ? 0.75f : 1f);
-            if (cat < 0) { c.label.setVisibility(View.VISIBLE); c.label.setText(Classifier.ICONS[i.cat]); }
-            else c.label.setVisibility(View.GONE);
+            String lab = (cat < 0 ? Classifier.ICONS[i.cat] + " " : "") + (i.video == 1 ? "▶ " + Classifier.dur(i.duration) : "");
+            c.label.setVisibility(lab.trim().isEmpty() ? View.GONE : View.VISIBLE);
+            c.label.setText(lab.trim());
+            c.label.setBackground(Ui.round(0x99000000, Ui.dp(CategoryActivity.this, 8)));
+            c.label.setPadding(Ui.dp(CategoryActivity.this, 6), Ui.dp(CategoryActivity.this, 2), Ui.dp(CategoryActivity.this, 6), Ui.dp(CategoryActivity.this, 2));
             return c;
         }
     }
