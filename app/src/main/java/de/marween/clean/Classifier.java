@@ -15,7 +15,7 @@ final class Classifier {
     static final int COUNT = 10;
     static final String[] NAMES = {"Fotos & Videos mit Personen", "Screenshots", "Memes & Witzbilder",
             "Zu klein / schlechte Auflösung", "Unscharf / verwackelt", "Ohne Personen",
-            "Meme-Videos (WhatsApp & Co.)", "Weitere WhatsApp-Videos", "Aus deinen Aufräum-Ordnern", "Cartoons & Zeichnungen"};
+            "Meme-Videos & GIFs", "Weitere WhatsApp-Videos", "Aus deinen Aufräum-Ordnern", "Cartoons & Zeichnungen"};
     static final String[] ICONS = {"👨‍👩‍👧", "📱", "😂", "🔍", "🌫️", "🏞️", "🎬", "📹", "🗂️", "🎨"};
     static final String[] DESC = {"Bleiben auf dem Handy",
             "Bildschirmfotos aus allen Ordnern",
@@ -23,7 +23,7 @@ final class Classifier {
             "Zu kleine Bilder und Vorschaubilder",
             "Kein Bereich im Bild ist scharf",
             "Kein Gesicht erkannt (Landschaft, Essen, Dokumente …)",
-            "Zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
+            "WhatsApp-GIFs und zugeschickte Videos mit Text-Einblendungen oder ohne Personen",
             "Zugeschickt, mit Personen – bitte selbst prüfen",
             "Alles aus Ordnern, die du in den Einstellungen auf „Aufräumen“ gestellt hast",
             "Gezeichnete Bilder, Comics, Grüße & Cliparts"};
@@ -67,6 +67,8 @@ final class Classifier {
         for (String m : MESSENGER) if (pl.contains(m)) { messenger = true; break; }
 
         if (i.video == 1) {
+            // WhatsApp stores GIFs as short MP4 videos in "WhatsApp Animated Gifs"
+            if (pl.contains("animated gif") || pl.contains("animated_gif") || i.mime.contains("gif")) return VIDEO_MEME;
             if (!p.getBoolean("videos", true) || camera || !messenger) return KEEP;
             // people in the clip: only big caption overlays make it a meme; without people any text counts
             boolean text = i.faces > 0 ? i.textArea >= 0.15f : (i.textArea >= 0.04f || i.textChars >= 20);
