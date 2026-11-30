@@ -78,6 +78,9 @@ public class MainActivity extends Activity {
         Button pc = Ui.button(this, "💻 Fotos auf Windows-PC übertragen", Ui.GREEN);
         pc.setOnClickListener(v -> startActivity(new Intent(this, ExportActivity.class)));
         root.addView(pc, Ui.mw(this, 20));
+        Button gifs = Ui.button(this, "🎞 WhatsApp-GIF-Ordner leeren", Ui.CARD2);
+        gifs.setOnClickListener(v -> GifCleaner.start(this));
+        root.addView(gifs, Ui.mw(this, 10));
         Button trash = Ui.button(this, "🗑 Papierkorb jetzt leeren (Speicher sofort frei)", Ui.CARD2);
         trash.setOnClickListener(v -> emptyTrash());
         root.addView(trash, Ui.mw(this, 10));
